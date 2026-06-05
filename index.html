@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PERT · Calculadora de Ruta Crítica y Probabilidad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Spectral:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f3eee1; --paper2:#ece4d2; --ink:#23201a; --ink-soft:#5a5446;
+    --line:#c9bfa6; --line-soft:#ddd4be;
+    --red:#b5322a; --red-soft:#f4d8d3; --green:#2c7a55; --green-soft:#d8eadf;
+    --blue:#2b5d86; --gold:#a87a2c;
+    --shadow:0 2px 0 #d6cbae, 0 14px 30px -18px rgba(40,33,20,.5);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Spectral',Georgia,serif; color:var(--ink); line-height:1.5;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(rgba(150,135,95,.10) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(150,135,95,.10) 1px,transparent 1px);
+    background-size:26px 26px;
+    padding:0 0 80px;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+
+  /* ---------- Header ---------- */
+  header{padding:46px 0 30px;border-bottom:2px solid var(--ink);margin-bottom:30px;position:relative}
+  .kicker{font-family:'JetBrains Mono',monospace;font-size:.72rem;letter-spacing:.32em;text-transform:uppercase;color:var(--red);font-weight:700}
+  h1{font-family:'Fraunces',serif;font-weight:700;font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.02;letter-spacing:-.02em;margin:.18em 0 .12em}
+  .sub{font-size:1.05rem;color:var(--ink-soft);max-width:62ch}
+  .stamp{position:absolute;top:34px;right:6px;width:96px;height:96px;border:2px solid var(--red);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(-11deg);
+    font-family:'JetBrains Mono',monospace;font-size:.56rem;letter-spacing:.12em;color:var(--red);font-weight:700;
+    line-height:1.35;opacity:.85;text-transform:uppercase}
+  @media(max-width:680px){.stamp{display:none}}
+
+  /* ---------- Sections ---------- */
+  section{margin-bottom:42px}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:16px;border-bottom:1px dashed var(--line);padding-bottom:8px}
+  .sec-num{font-family:'JetBrains Mono',monospace;font-size:.8rem;font-weight:700;color:var(--red);
+    border:1.5px solid var(--red);border-radius:50%;width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center}
+  .sec-head h2{font-family:'Fraunces',serif;font-size:1.5rem;font-weight:600;letter-spacing:-.01em}
+  .hint{font-size:.92rem;color:var(--ink-soft);margin-bottom:14px}
+
+  /* ---------- Config & buttons ---------- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+  .field{display:flex;align-items:center;gap:8px;font-size:.92rem}
+  select,input[type=number],input[type=text]{
+    font-family:'JetBrains Mono',monospace;font-size:.9rem;background:#fffdf6;border:1.5px solid var(--line);
+    border-radius:6px;padding:6px 8px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+  select:focus,input:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
+  button{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;
+    cursor:pointer;border:1.5px solid var(--ink);background:#fffdf6;color:var(--ink);padding:9px 14px;border-radius:7px;
+    box-shadow:var(--shadow);transition:transform .08s,background .15s,color .15s}
+  button:hover{transform:translateY(-1px)}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--ink);color:var(--paper)}
+  button.ghost{box-shadow:none;background:transparent;border-color:var(--line)}
+  button.danger{border-color:var(--red);color:var(--red)}
+
+  /* ---------- Tables ---------- */
+  .tablewrap{overflow-x:auto;border:1.5px solid var(--ink);border-radius:10px;background:#fffdf6;box-shadow:var(--shadow)}
+  table{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',monospace;font-size:.86rem}
+  th,td{padding:7px 9px;text-align:center;border-bottom:1px solid var(--line-soft);white-space:nowrap}
+  thead th{background:var(--paper2);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);
+    border-bottom:1.5px solid var(--ink);position:sticky;top:0}
+  tbody tr:last-child td{border-bottom:none}
+  .inputtable input{width:64px;text-align:center;border-radius:5px;padding:5px 4px}
+  .inputtable input.namecell{width:54px;font-weight:700}
+  .inputtable input.predcell{width:96px}
+  .inputtable td.rm{width:34px}
+  .rmbtn{border:none;box-shadow:none;background:transparent;color:var(--red);font-size:1.1rem;padding:2px 6px;font-weight:700}
+  .rmbtn:hover{transform:none;color:#7d1f19}
+  .crit-row{background:var(--red-soft) !important}
+  .crit-row td:first-child{position:relative}
+  .crit-row td:first-child::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--red)}
+  td.colcalc{background:rgba(43,93,134,.06);color:var(--blue);font-weight:500}
+  .badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.7rem;padding:2px 7px;border-radius:20px;
+    background:var(--green);color:#fff;font-weight:700;letter-spacing:.04em}
+  .badge.zero{background:var(--red)}
+
+  /* ---------- Result cards ---------- */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  .card{border:1.5px solid var(--ink);border-radius:12px;background:#fffdf6;padding:20px 22px;box-shadow:var(--shadow)}
+  .card h3{font-family:'Fraunces',serif;font-size:1.18rem;font-weight:600;margin-bottom:4px}
+  .card .qmeta{font-size:.88rem;color:var(--ink-soft);margin-bottom:14px}
+  .big{font-family:'Fraunces',serif;font-size:2.4rem;font-weight:700;line-height:1;color:var(--red);letter-spacing:-.02em}
+  .big small{font-size:1rem;color:var(--ink-soft);font-weight:500;font-family:'Spectral',serif}
+  .route{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:1.15rem;color:var(--green);letter-spacing:.05em}
+  .route .arr{color:var(--ink-soft);margin:0 2px}
+  .steps{font-family:'JetBrains Mono',monospace;font-size:.82rem;background:var(--paper2);border-radius:8px;
+    padding:12px 14px;margin-top:14px;line-height:1.85;border-left:3px solid var(--blue);overflow-x:auto}
+  .steps .lbl{color:var(--ink-soft)}
+  .steps b{color:var(--red)}
+  .mini-table{margin-top:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-family:'JetBrains Mono',monospace;font-size:.78rem}
+  .mini-table table{font-size:.78rem}
+  .mini-table th,.mini-table td{padding:5px 8px;border:1px solid var(--line-soft)}
+  .mini-table .hl{background:var(--red-soft);color:var(--red);font-weight:700}
+  .qcontrol{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--paper2);
+    border:1px dashed var(--red);border-radius:9px;padding:10px 12px;margin-bottom:6px}
+  .qcontrol label{font-size:.85rem;font-weight:600}
+  .qcontrol .editmark{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--red);text-transform:uppercase;
+    letter-spacing:.1em;border:1px solid var(--red);border-radius:4px;padding:1px 5px}
+
+  /* ---------- Network diagram ---------- */
+  .diagram{border:1.5px solid var(--ink);border-radius:12px;background:#fffdf6;box-shadow:var(--shadow);overflow-x:auto;padding:6px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.82rem;color:var(--ink-soft);margin-top:10px;font-family:'JetBrains Mono',monospace}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:13px;height:13px;border-radius:3px;display:inline-block;border:1.5px solid var(--ink)}
+
+  /* ---------- Formulas ---------- */
+  .formulas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+  .fcard{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fffdf6}
+  .fcard .name{font-size:.8rem;color:var(--ink-soft);margin-bottom:6px}
+  .fcard .eq{font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:700;color:var(--ink)}
+  .frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;margin:0 2px}
+  .frac .top{border-bottom:1.6px solid var(--ink);padding:0 4px}
+  .frac .bot{padding:0 4px}
+
+  .warn{background:var(--red-soft);border:1px solid var(--red);border-radius:8px;padding:10px 14px;color:#7d1f19;font-size:.9rem;margin:10px 0}
+  .ok-note{font-size:.84rem;color:var(--green);font-family:'JetBrains Mono',monospace}
+  footer{border-top:1px dashed var(--line);margin-top:50px;padding-top:18px;font-size:.82rem;color:var(--ink-soft);text-align:center}
+  .credit{font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:.1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="stamp">PERT<br>Probabilístico<br>· C.P.M ·</div>
+    <div class="kicker">Técnica de Evaluación y Revisión de Proyectos</div>
+    <h1>Calculadora PERT<br>Ruta Crítica &amp; Probabilidad</h1>
+    <p class="sub">Ingresa las actividades con sus tiempos optimista (a), más probable (m) y pesimista (b). El programa calcula t̄, σ, varianza y holgura, halla la <b>ruta crítica</b>, dibuja la red y resuelve las dos preguntas con <b>interpolación en la tabla normal</b>. Los valores que cambia el profesor (tiempo objetivo y % de confianza) son editables.</p>
+  </header>
+
+  <!-- ============ 1. DATOS ============ -->
+  <section>
+    <div class="sec-head"><div class="sec-num">1</div><h2>Datos de las actividades</h2></div>
+    <div class="toolbar">
+      <div class="field">
+        <label for="unit">Unidad de tiempo:</label>
+        <select id="unit">
+          <option value="horas">Horas</option>
+          <option value="dias">Días</option>
+        </select>
+      </div>
+      <div class="field" id="hpdWrap" style="display:none">
+        <label for="hpd">Horas laborales por día:</label>
+        <input type="number" id="hpd" value="8" min="1" max="24" step="0.5" style="width:70px">
+      </div>
+      <button class="ghost" id="addRow">+ Agregar actividad</button>
+      <button class="ghost" id="ex1">Cargar ejemplo 1</button>
+      <button class="ghost" id="ex2">Cargar ejemplo 2</button>
+      <button class="danger ghost" id="clearAll">Limpiar</button>
+    </div>
+    <p class="hint">Predecesoras: escribe las letras separadas por coma (ej. <code>D,E</code>) o deja en blanco / <code>-</code> si no tiene.</p>
+    <div class="tablewrap">
+      <table class="inputtable">
+        <thead><tr>
+          <th>Actividad</th><th>Predecesoras</th><th>a</th><th>m</th><th>b</th><th></th>
+        </tr></thead>
+        <tbody id="inputBody"></tbody>
+      </table>
+    </div>
+    <div class="toolbar" style="margin-top:16px">
+      <button class="primary" id="calcBtn">▶ Calcular todo</button>
+      <span id="calcStatus" class="ok-note"></span>
+    </div>
+    <div id="errBox"></div>
+  </section>
+
+  <!-- ============ 2. TABLA CALCULADA ============ -->
+  <section id="resultsSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">2</div><h2>Tabla de tiempos y holguras</h2></div>
+    <p class="hint">t̄ = tiempo esperado &nbsp;·&nbsp; σ = desviación estándar &nbsp;·&nbsp; V = varianza &nbsp;·&nbsp; Holgura = LS − ES (las actividades con holgura 0 forman la ruta crítica).</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>Act.</th><th>Pred.</th><th>a</th><th>m</th><th>b</th>
+          <th>t̄</th><th>σ</th><th>V</th>
+          <th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>Holgura</th>
+        </tr></thead>
+        <tbody id="resultBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 3. RUTA CRITICA ============ -->
+  <section id="critSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">3</div><h2>Ruta crítica del proyecto</h2></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Ruta(s) crítica(s)</h3>
+        <div id="routeBox"></div>
+      </div>
+      <div class="card">
+        <h3>Parámetros del proyecto</h3>
+        <div id="projBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. DIAGRAMA ============ -->
+  <section id="diagSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">4</div><h2>Diagrama de red (Actividad en Nodo)</h2></div>
+    <p class="hint">Cada nodo muestra ES / EF arriba, la actividad y t̄ al centro, y LS / LF abajo. La <b style="color:var(--red)">ruta crítica</b> aparece resaltada.</p>
+    <div class="diagram" id="diagram"></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--red-soft);border-color:var(--red)"></span> Actividad crítica</span>
+      <span><span class="dot" style="background:#fffdf6"></span> Actividad con holgura</span>
+      <span><span style="display:inline-block;width:22px;height:0;border-top:3px solid var(--red)"></span> Camino crítico</span>
+    </div>
+  </section>
+
+  <!-- ============ 5. PREGUNTAS ============ -->
+  <section id="qSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">5</div><h2>Preguntas (probabilidad)</h2></div>
+    <div class="grid2">
+      <!-- Q1 -->
+      <div class="card">
+        <h3>① Probabilidad de entregar a tiempo</h3>
+        <div class="qmeta">¿Qué probabilidad hay de entregar el proyecto en el tiempo objetivo?</div>
+        <div class="qcontrol">
+          <span class="editmark">editable</span>
+          <label for="q1x">Tiempo objetivo (x):</label>
+          <input type="number" id="q1x" step="0.5" style="width:90px">
+          <span id="q1unit" class="lbl"></span>
+        </div>
+        <div id="q1out"></div>
+      </div>
+      <!-- Q2 -->
+      <div class="card">
+        <h3>② Tiempo a solicitar según confianza</h3>
+        <div class="qmeta">¿Qué tiempo debo solicitar para entregar con cierta confianza?</div>
+        <div class="qcontrol">
+          <span class="editmark">editable</span>
+          <label for="q2c">Nivel de confianza:</label>
+          <input type="number" id="q2c" step="0.5" min="0.01" max="99.99" style="width:90px"> %
+        </div>
+        <div id="q2out"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FORMULAS ============ -->
+  <section id="fSec" style="display:none">
+    <div class="sec-head"><div class="sec-num">★</div><h2>Fórmulas utilizadas</h2></div>
+    <div class="formulas">
+      <div class="fcard"><div class="name">Tiempo esperado</div><div class="eq">t̄ = <span class="frac"><span class="top">a + 4m + b</span><span class="bot">6</span></span></div></div>
+      <div class="fcard"><div class="name">Desviación estándar</div><div class="eq">σ = <span class="frac"><span class="top">b − a</span><span class="bot">6</span></span></div></div>
+      <div class="fcard"><div class="name">Varianza</div><div class="eq">V = σ²</div></div>
+      <div class="fcard"><div class="name">σ del proyecto</div><div class="eq">σ<sub>proy</sub> = √(Σ V<sub>RC</sub>)</div></div>
+      <div class="fcard"><div class="name">Estandarización</div><div class="eq">z = <span class="frac"><span class="top">x − t̄<sub>proy</sub></span><span class="bot">σ<sub>proy</sub></span></span></div></div>
+      <div class="fcard"><div class="name">Tiempo a solicitar</div><div class="eq">x = t̄<sub>proy</sub> + z·σ<sub>proy</sub></div></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Calculadora PERT · método probabilístico con interpolación lineal en la tabla N(0,1).</p>
+    <p class="credit">Cuando hay más de una ruta crítica se usa la de MAYOR varianza (criterio conservador).</p>
+  </footer>
+</div>
+
+<script>
+/* =================== MATEMÁTICA NORMAL =================== */
+function erf(x){const s=x<0?-1:1;x=Math.abs(x);const t=1/(1+0.3275911*x);
+ const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return s*y;}
+function ncdf(z){return 0.5*(1+erf(z/Math.SQRT2));}      // Φ(z) exacto
+const r4=x=>Math.round(x*1e4)/1e4;                         // valor de tabla (4 decimales)
+const r2=x=>Math.round(x*100)/100;
+function fmt(x,d){ if(x===undefined||x===null||isNaN(x))return '—';
+ const v=Math.abs(x)<1e-9?0:x; const s=(+v.toFixed(d||4)).toString(); return s; }
+
+/* =================== ESTADO =================== */
+let rows=[]; // {n,pred,a,m,b}
+let RESULT=null;
+
+const EX1={unit:'horas',hpd:8,q1x:21,q2c:87.5,rows:[
+ ['A','',3,5,7],['B','',4,5,6],['C','',2,4,6],['D','A',3,4,5],['E','B',1,2,3],
+ ['F','B',2.5,3,3.5],['G','C',4,5,6],['H','D,E',7,8,9],['I','F,G',5,7,9],['J','H,I',2,2,2]]};
+const EX2={unit:'dias',hpd:8,q1x:27,q2c:94,rows:[
+ ['A','',3,4,5],['B','',2.5,4,5.5],['C','',4,6,8],['D','A',1,2,3],['E','B',3,5,7],
+ ['F','B',3,5,13],['G','C,H',3,3.5,7],['H','B',2,3,4],['I','A',6,7,8],['J','F',4.5,5,5.5],
+ ['K','E,I,G',1,8,9],['L','D',7,8,9],['M','E,I,G,J',4,7,10],['N','L,K',4,5.5,10],
+ ['O','E,I,G',2,2.5,6],['P','M,N,O',1,1,1]]};
+
+/* =================== TABLA DE ENTRADA =================== */
+const inputBody=document.getElementById('inputBody');
+function renderInput(){
+  inputBody.innerHTML='';
+  rows.forEach((r,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><input class="namecell" value="${r.n}" data-i="${i}" data-k="n"></td>
+      <td><input class="predcell" value="${r.pred}" data-i="${i}" data-k="pred" placeholder="-"></td>
+      <td><input type="number" step="0.1" value="${r.a}" data-i="${i}" data-k="a"></td>
+      <td><input type="number" step="0.1" value="${r.m}" data-i="${i}" data-k="m"></td>
+      <td><input type="number" step="0.1" value="${r.b}" data-i="${i}" data-k="b"></td>
+      <td class="rm"><button class="rmbtn" data-rm="${i}" title="Eliminar">×</button></td>`;
+    inputBody.appendChild(tr);
+  });
+}
+inputBody.addEventListener('input',e=>{
+  const i=+e.target.dataset.i, k=e.target.dataset.k; if(k===undefined)return;
+  rows[i][k]=(k==='n'||k==='pred')?e.target.value:parseFloat(e.target.value);
+});
+inputBody.addEventListener('click',e=>{
+  if(e.target.dataset.rm!==undefined){rows.splice(+e.target.dataset.rm,1);renderInput();}
+});
+document.getElementById('addRow').onclick=()=>{
+  const next=String.fromCharCode(65+rows.length);
+  rows.push({n:rows.length<26?next:'',pred:'',a:0,m:0,b:0});renderInput();
+};
+document.getElementById('clearAll').onclick=()=>{
+  rows=[{n:'A',pred:'',a:0,m:0,b:0}];renderInput();
+  ['resultsSec','critSec','diagSec','qSec','fSec'].forEach(id=>document.getElementById(id).style.display='none');
+};
+function loadEx(EX){
+  rows=EX.rows.map(x=>({n:x[0],pred:x[1],a:x[2],m:x[3],b:x[4]}));
+  document.getElementById('unit').value=EX.unit; toggleHpd();
+  document.getElementById('hpd').value=EX.hpd;
+  document.getElementById('q1x').value=EX.q1x;
+  document.getElementById('q2c').value=EX.q2c;
+  renderInput(); calculate();
+}
+document.getElementById('ex1').onclick=()=>loadEx(EX1);
+document.getElementById('ex2').onclick=()=>loadEx(EX2);
+function toggleHpd(){document.getElementById('hpdWrap').style.display=
+  document.getElementById('unit').value==='dias'?'flex':'none';}
+document.getElementById('unit').onchange=()=>{toggleHpd(); if(RESULT)calculate();};
+
+/* =================== MOTOR PERT =================== */
+function parsePred(s){ if(!s)return []; return s.replace(/[-–]/g,' ').split(/[,;\s]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);}
+function calculate(){
+  const err=document.getElementById('errBox'); err.innerHTML='';
+  const A=rows.filter(r=>r.n&&r.n.trim()).map(r=>({
+    n:r.n.trim().toUpperCase(), pred:parsePred(r.pred),
+    a:+r.a, m:+r.m, b:+r.b }));
+  if(!A.length){err.innerHTML='<div class="warn">Agrega al menos una actividad.</div>';return;}
+  const M={}; A.forEach(x=>M[x.n]=x);
+  // validaciones
+  for(const x of A){
+    if([x.a,x.m,x.b].some(v=>isNaN(v))){err.innerHTML=`<div class="warn">La actividad <b>${x.n}</b> tiene tiempos vacíos o no numéricos.</div>`;return;}
+    if(!(x.a<=x.m&&x.m<=x.b)){err.innerHTML=`<div class="warn">En <b>${x.n}</b> debe cumplirse a ≤ m ≤ b (a=${x.a}, m=${x.m}, b=${x.b}).</div>`;return;}
+    for(const p of x.pred) if(!M[p]){err.innerHTML=`<div class="warn">La predecesora <b>${p}</b> de <b>${x.n}</b> no existe.</div>`;return;}
+  }
+  // t,σ,V
+  A.forEach(x=>{x.t=(x.a+4*x.m+x.b)/6; x.sd=(x.b-x.a)/6; x.v=x.sd*x.sd;});
+  // orden topológico
+  const order=[],state={};
+  let cyclic=false;
+  function vis(x){ if(state[x.n]===2)return; if(state[x.n]===1){cyclic=true;return;}
+    state[x.n]=1; x.pred.forEach(p=>vis(M[p])); state[x.n]=2; order.push(x);}
+  A.forEach(vis);
+  if(cyclic){err.innerHTML='<div class="warn">Hay un ciclo en las precedencias: revisa las predecesoras.</div>';return;}
+  // forward
+  order.forEach(x=>{x.es=x.pred.length?Math.max(...x.pred.map(p=>M[p].ef)):0; x.ef=x.es+x.t;});
+  const dur=Math.max(...A.map(x=>x.ef));
+  // successors + backward
+  const succ={}; A.forEach(x=>x.pred.forEach(p=>{(succ[p]=succ[p]||[]).push(x.n);}));
+  [...order].reverse().forEach(x=>{const s=succ[x.n]||[]; x.lf=s.length?Math.min(...s.map(k=>M[k].ls)):dur; x.ls=x.lf-x.t; x.slk=x.ls-x.es;});
+  const EPS=1e-6;
+  A.forEach(x=>x.crit=Math.abs(x.slk)<EPS);
+  // enumerar rutas críticas
+  const critEdge=(u,v)=> M[u].crit&&M[v].crit&&Math.abs(M[u].ef-M[v].es)<EPS;
+  const startCrit=A.filter(x=>x.crit && !x.pred.some(p=>critEdge(p,x.n)));
+  const paths=[];
+  function dfs(node,acc){
+    const outs=(succ[node]||[]).filter(k=>critEdge(node,k));
+    if(!outs.length){ if(Math.abs(M[node].ef-dur)<EPS) paths.push([...acc]); return; }
+    let extended=false;
+    outs.forEach(k=>{extended=true;dfs(k,[...acc,k]);});
+    if(!extended && Math.abs(M[node].ef-dur)<EPS) paths.push([...acc]);
+  }
+  startCrit.forEach(s=>dfs(s.n,[s.n]));
+  // varianza por ruta -> la mayor
+  const pathInfo=paths.map(p=>({p,sumV:p.reduce((s,n)=>s+M[n].v,0)}));
+  pathInfo.sort((x,y)=>y.sumV-x.sumV);
+  const main = pathInfo[0] || {p:A.filter(x=>x.crit).map(x=>x.n),sumV:A.filter(x=>x.crit).reduce((s,x)=>s+x.v,0)};
+  const sigmaProy=Math.sqrt(main.sumV);
+
+  RESULT={A,order,dur,paths:pathInfo,main,sigmaProy,M};
+  render();
+  document.getElementById('calcStatus').textContent='✓ Calculado correctamente';
+}
+document.getElementById('calcBtn').onclick=calculate;
+
+/* =================== RENDER RESULTADOS =================== */
+function render(){
+  const {A,dur,paths,main,sigmaProy}=RESULT;
+  ['resultsSec','critSec','diagSec','qSec','fSec'].forEach(id=>document.getElementById(id).style.display='block');
+
+  // tabla calculada (en orden de captura)
+  const orderByName=rows.map(r=>r.n&&r.n.trim().toUpperCase()).filter(Boolean);
+  const sorted=orderByName.map(n=>A.find(x=>x.n===n)).filter(Boolean);
+  const rb=document.getElementById('resultBody'); rb.innerHTML='';
+  sorted.forEach(x=>{
+    const tr=document.createElement('tr'); if(x.crit)tr.className='crit-row';
+    tr.innerHTML=`<td><b>${x.n}</b></td><td>${x.pred.join(',')||'—'}</td>
+      <td>${fmt(x.a,2)}</td><td>${fmt(x.m,2)}</td><td>${fmt(x.b,2)}</td>
+      <td class="colcalc">${fmt(x.t,3)}</td><td class="colcalc">${fmt(x.sd,4)}</td><td class="colcalc">${fmt(x.v,4)}</td>
+      <td>${fmt(x.es,2)}</td><td>${fmt(x.ef,2)}</td><td>${fmt(x.ls,2)}</td><td>${fmt(x.lf,2)}</td>
+      <td>${x.crit?'<span class="badge zero">0</span>':'<span class="badge">'+fmt(x.slk,2)+'</span>'}</td>`;
+    rb.appendChild(tr);
+  });
+
+  // ruta(s) crítica(s)
+  const unitTxt=document.getElementById('unit').value==='dias'?'días':'horas';
+  const rbx=document.getElementById('routeBox');
+  let routesHtml=paths.map((pi,idx)=>{
+    const isMain=pi===main;
+    const chain=pi.p.map(n=>`<span>${n}</span>`).join('<span class="arr">→</span>');
+    return `<div style="margin-bottom:10px">
+      <div style="font-size:.8rem;color:var(--ink-soft);font-family:'JetBrains Mono',monospace">Ruta ${paths.length>1?(idx+1):''} ${isMain&&paths.length>1?'· <b style="color:var(--red)">la mayor varianza ✓</b>':''}</div>
+      <div class="route">${chain}</div>
+      <div style="font-size:.8rem;color:var(--ink-soft);font-family:'JetBrains Mono',monospace">ΣV = ${fmt(pi.sumV,4)} &nbsp;→&nbsp; σ = ${fmt(Math.sqrt(pi.sumV),4)}</div>
+    </div>`;
+  }).join('');
+  if(paths.length>1) routesHtml+=`<div class="ok-note">Se usa la ruta de MAYOR varianza para la probabilidad.</div>`;
+  rbx.innerHTML=routesHtml;
+
+  // parámetros
+  const vbreak=main.p.map(n=>fmt(RESULT.M[n].v,4)).join(' + ');
+  document.getElementById('projBox').innerHTML=`
+    <div class="big">${fmt(dur,3)} <small>${unitTxt}</small></div>
+    <div style="margin:6px 0 14px;font-size:.9rem;color:var(--ink-soft)">Duración esperada del proyecto (t̄<sub>proy</sub>)</div>
+    <div class="steps">
+      <span class="lbl">ΣV (ruta crítica) =</span> ${vbreak} = <b>${fmt(main.sumV,4)}</b><br>
+      <span class="lbl">σ<sub>proy</sub> = √(ΣV) = √${fmt(main.sumV,4)} =</span> <b>${fmt(sigmaProy,6)}</b>
+    </div>`;
+
+  drawDiagram();
+  // unidades preguntas
+  document.getElementById('q1unit').textContent=unitTxt;
+  solveQ1(); solveQ2();
+}
+
+/* =================== PREGUNTA 1 =================== */
+function interpZtoP(z){
+  const neg=z<0, az=Math.abs(z);
+  if(az>=3.99){const p=neg?1-r4(ncdf(3.99)):r4(ncdf(3.99));return{p,clamp:true,neg,az};}
+  const zl=Math.floor(az*100)/100, zh=r2(zl+0.01);
+  const fl=r4(ncdf(zl)), fh=r4(ncdf(zh));
+  const frac=(az-zl)/0.01;
+  let p=fl+frac*(fh-fl);
+  return{p:neg?1-p:p, zl:r2(zl),zh,fl,fh,frac,neg,az,pPos:p};
+}
+function solveQ1(){
+  if(!RESULT)return;
+  const x=parseFloat(document.getElementById('q1x').value);
+  const out=document.getElementById('q1out');
+  if(isNaN(x)){out.innerHTML='<div class="warn">Escribe un tiempo objetivo.</div>';return;}
+  const {dur,sigmaProy}=RESULT;
+  if(sigmaProy<1e-9){out.innerHTML='<div class="warn">σ del proyecto es 0; la entrega es determinística (' + fmt(dur,2) + ').</div>';return;}
+  const z=(x-dur)/sigmaProy;
+  const ip=interpZtoP(z);
+  const unitTxt=document.getElementById('unit').value==='dias'?'días':'horas';
+  let mini='';
+  if(!ip.clamp){
+    mini=`<div class="mini-table"><table>
+      <tr><th>z</th><th>${fmt(ip.zl,2)}</th><th class="hl">${fmt(ip.az,6)}</th><th>${fmt(ip.zh,2)}</th></tr>
+      <tr><th>Φ(z)</th><td>${ip.fl.toFixed(4)}</td><td class="hl">${ip.p.toFixed(7)}</td><td>${ip.fh.toFixed(4)}</td></tr>
+      </table></div>`;
+  }
+  out.innerHTML=`
+    <div class="steps">
+      <span class="lbl">z =</span> (${fmt(x,3)} − ${fmt(dur,3)}) / ${fmt(sigmaProy,6)} = <b>${fmt(z,7)}</b><br>
+      <span class="lbl">Interpolación en tabla N(0,1):</span><br>
+      ${ip.neg?'<span class="lbl">z &lt; 0 ⇒ Φ(z) = 1 − Φ(|z|)</span><br>':''}
+      <span class="lbl">Φ(${fmt(ip.zl,2)})=</span>${ip.fl.toFixed(4)} &nbsp; <span class="lbl">Φ(${fmt(ip.zh,2)})=</span>${ip.fh.toFixed(4)}<br>
+      <span class="lbl">P =</span> ${ip.fl.toFixed(4)} + ${fmt(ip.frac,6)}·(${ip.fh.toFixed(4)}−${ip.fl.toFixed(4)}) = <b>${ip.pPos!==undefined?ip.pPos.toFixed(7):ip.p.toFixed(7)}</b>
+      ${ip.neg?'<br><span class="lbl">P final =</span> 1 − '+ip.pPos.toFixed(7)+' = <b>'+ip.p.toFixed(7)+'</b>':''}
+    </div>
+    ${mini}
+    <div style="margin-top:14px" class="big">${(ip.p*100).toFixed(2)} %</div>
+    <div style="font-size:.9rem;color:var(--ink-soft)">Probabilidad de entregar en ${fmt(x,2)} ${unitTxt} o menos.</div>`;
+}
+document.getElementById('q1x').addEventListener('input',solveQ1);
+
+/* =================== PREGUNTA 2 =================== */
+function interpPtoZ(p){
+  if(p<=0||p>=1)return null;
+  const neg=p<0.5, tgt=neg?1-p:p;
+  for(let i=0;i<399;i++){
+    const z0=i/100,z1=r2((i+1)/100);
+    const f0=r4(ncdf(z0)),f1=r4(ncdf(z1));
+    if(f0<=tgt && tgt<=f1){
+      const frac=(f1===f0)?0:(tgt-f0)/(f1-f0);
+      const z=z0+frac*0.01;
+      return{z:neg?-z:z, z0:r2(z0),z1,f0,f1,frac,tgt,neg};
+    }
+  }
+  return null;
+}
+function describeTime(value,unit,hpd){
+  if(unit==='horas'){
+    const h=Math.floor(value), rm=(value-h)*60, m=Math.floor(rm), s=(rm-m)*60;
+    return `${h} horas, ${m} minutos, ${s.toFixed(1)} segundos`;
+  }else{
+    const d=Math.floor(value), rh=(value-d)*hpd, h=Math.floor(rh), rm=(rh-h)*60, m=Math.floor(rm), s=(rm-m)*60;
+    return `${d} días · ${h} horas, ${m} minutos, ${s.toFixed(2)} segundos`;
+  }
+}
+function solveQ2(){
+  if(!RESULT)return;
+  const cPct=parseFloat(document.getElementById('q2c').value);
+  const out=document.getElementById('q2out');
+  if(isNaN(cPct)||cPct<=0||cPct>=100){out.innerHTML='<div class="warn">Escribe un % de confianza entre 0 y 100.</div>';return;}
+  const p=cPct/100;
+  const {dur,sigmaProy}=RESULT;
+  const ip=interpPtoZ(p);
+  if(!ip){out.innerHTML='<div class="warn">Confianza fuera de rango de la tabla.</div>';return;}
+  const x=dur+ip.z*sigmaProy;
+  const unit=document.getElementById('unit').value;
+  const hpd=parseFloat(document.getElementById('hpd').value)||8;
+  const unitTxt=unit==='dias'?'días':'horas';
+  out.innerHTML=`
+    <div class="steps">
+      <span class="lbl">Buscamos z tal que Φ(z) = ${p.toFixed(4)} (confianza)</span><br>
+      ${ip.neg?'<span class="lbl">p &lt; 0.5 ⇒ z negativo por simetría</span><br>':''}
+      <span class="lbl">Φ(${fmt(ip.z0,2)})=</span>${ip.f0.toFixed(4)} &nbsp; <span class="lbl">Φ(${fmt(ip.z1,2)})=</span>${ip.f1.toFixed(4)}<br>
+      <span class="lbl">z =</span> ${fmt(ip.z0,2)} + (${ip.tgt.toFixed(4)}−${ip.f0.toFixed(4)})/(${ip.f1.toFixed(4)}−${ip.f0.toFixed(4)})·0.01 = <b>${fmt(ip.z,8)}</b><br>
+      <span class="lbl">x = t̄<sub>proy</sub> + z·σ<sub>proy</sub> =</span> ${fmt(dur,3)} + (${fmt(ip.z,6)})·${fmt(sigmaProy,6)} = <b>${fmt(x,8)}</b>
+    </div>
+    <div class="mini-table"><table>
+      <tr><th>z</th><th>${fmt(ip.z0,2)}</th><th class="hl">${fmt(ip.z,5)}</th><th>${fmt(ip.z1,2)}</th></tr>
+      <tr><th>Φ(z)</th><td>${ip.f0.toFixed(4)}</td><td class="hl">${p.toFixed(4)}</td><td>${ip.f1.toFixed(4)}</td></tr>
+    </table></div>
+    <div style="margin-top:14px" class="big">${fmt(x,5)} <small>${unitTxt}</small></div>
+    <div style="font-size:.95rem;color:var(--ink);margin-top:6px;font-family:'JetBrains Mono',monospace">≈ ${describeTime(x,unit,hpd)}</div>
+    ${unit==='dias'?`<div style="font-size:.82rem;color:var(--ink-soft);margin-top:4px">(se labora ${fmt(hpd,1)} h/día)</div>`:''}`;
+}
+document.getElementById('q2c').addEventListener('input',solveQ2);
+document.getElementById('hpd').addEventListener('input',()=>{if(RESULT)solveQ2();});
+
+/* =================== DIAGRAMA AON =================== */
+function drawDiagram(){
+  const {A,M,dur}=RESULT;
+  // nivel = camino más largo (en nº de actividades) desde inicio
+  const lvl={}; 
+  function lv(x){ if(lvl[x.n]!==undefined)return lvl[x.n];
+    lvl[x.n]=x.pred.length?Math.max(...x.pred.map(p=>lv(M[p])))+1:0; return lvl[x.n];}
+  A.forEach(lv);
+  const byLevel={}; A.forEach(x=>{(byLevel[lvl[x.n]]=byLevel[lvl[x.n]]||[]).push(x);});
+  const levels=Object.keys(byLevel).map(Number).sort((a,b)=>a-b);
+  const NW=150,NH=78,GX=78,GY=34, PADX=24,PADY=24;
+  const maxRows=Math.max(...levels.map(l=>byLevel[l].length));
+  const W=PADX*2 + levels.length*NW + (levels.length-1)*GX;
+  const H=PADY*2 + maxRows*NH + (maxRows-1)*GY;
+  const pos={};
+  levels.forEach((l,li)=>{
+    const col=byLevel[l]; const colH=col.length*NH+(col.length-1)*GY;
+    const y0=PADY+(H-PADY*2-colH)/2;
+    col.forEach((x,ri)=>{ pos[x.n]={x:PADX+li*(NW+GX), y:y0+ri*(NH+GY)};});
+  });
+  let edges='';
+  A.forEach(x=>x.pred.forEach(p=>{
+    const a=pos[p],b=pos[x.n]; if(!a||!b)return;
+    const x1=a.x+NW,y1=a.y+NH/2, x2=b.x,y2=b.y+NH/2;
+    const crit=M[p].crit&&x.crit&&Math.abs(M[p].ef-x.es)<1e-6;
+    const mx=(x1+x2)/2;
+    edges+=`<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2-7},${y2}"
+      fill="none" stroke="${crit?'var(--red)':'#b3a888'}" stroke-width="${crit?3:1.6}" ${crit?'':'stroke-dasharray="1 0"'}/>
+      <path d="M${x2-7},${y2-4} L${x2},${y2} L${x2-7},${y2+4} Z" fill="${crit?'var(--red)':'#b3a888'}"/>`;
+  }));
+  let nodes='';
+  A.forEach(x=>{const p=pos[x.n];
+    const fill=x.crit?'var(--red-soft)':'#fffdf6';
+    const stroke=x.crit?'var(--red)':'#23201a';
+    nodes+=`<g font-family="JetBrains Mono, monospace">
+      <rect x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${x.crit?2.4:1.6}"/>
+      <line x1="${p.x}" y1="${p.y+22}" x2="${p.x+NW}" y2="${p.y+22}" stroke="${stroke}" stroke-width=".8" opacity=".4"/>
+      <line x1="${p.x}" y1="${p.y+NH-22}" x2="${p.x+NW}" y2="${p.y+NH-22}" stroke="${stroke}" stroke-width=".8" opacity=".4"/>
+      <line x1="${p.x+NW/2}" y1="${p.y}" x2="${p.x+NW/2}" y2="${p.y+22}" stroke="${stroke}" stroke-width=".8" opacity=".4"/>
+      <line x1="${p.x+NW/2}" y1="${p.y+NH-22}" x2="${p.x+NW/2}" y2="${p.y+NH}" stroke="${stroke}" stroke-width=".8" opacity=".4"/>
+      <text x="${p.x+NW/4}" y="${p.y+15}" text-anchor="middle" font-size="11" fill="#5a5446">ES ${fmt(x.es,1)}</text>
+      <text x="${p.x+3*NW/4}" y="${p.y+15}" text-anchor="middle" font-size="11" fill="#5a5446">EF ${fmt(x.ef,1)}</text>
+      <text x="${p.x+NW/2}" y="${p.y+NH/2+4}" text-anchor="middle" font-size="17" font-weight="700" fill="${x.crit?'var(--red)':'#23201a'}">${x.n} <tspan font-size="11" font-weight="400" fill="#5a5446">(${fmt(x.t,2)})</tspan></text>
+      <text x="${p.x+NW/4}" y="${p.y+NH-8}" text-anchor="middle" font-size="11" fill="#5a5446">LS ${fmt(x.ls,1)}</text>
+      <text x="${p.x+3*NW/4}" y="${p.y+NH-8}" text-anchor="middle" font-size="11" fill="#5a5446">LF ${fmt(x.lf,1)}</text>
+    </g>`;
+  });
+  document.getElementById('diagram').innerHTML=
+    `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;min-width:${Math.min(W,640)}px">${edges}${nodes}</svg>`;
+}
+
+/* =================== INICIO =================== */
+loadEx(EX1);
+</script>
+</body>
+</html>
